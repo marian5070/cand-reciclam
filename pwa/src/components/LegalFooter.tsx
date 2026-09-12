@@ -127,7 +127,15 @@ export function LegalFooter() {
               <li>
                 <a href="https://travel-trends.mmatinca.eu" target="_blank" rel="noopener noreferrer" className="text-[color:var(--color-fg)] hover:text-[color:var(--color-accent)] transition">
                   EU travel trends 2015–2026
-                  <span className="block text-xs text-[color:var(--color-subtle)]">travel-trends.mmatinca.eu · în curând în ChatGPT</span>
+                  <span className="block text-xs text-[color:var(--color-subtle)]">travel-trends.mmatinca.eu</span>
+                </a>
+                <a
+                  href="https://chatgpt.com/plugins/plugin_asdk_app_6a5a260fbb0c8191b2c55f4bd5b61312"
+                  target="_blank"
+                  rel="noopener noreferrer nofollow"
+                  className="block text-xs text-[color:var(--color-accent)] hover:text-[color:var(--color-fg)] transition"
+                >
+                  acum în ChatGPT ↗
                 </a>
               </li>
               <li>

@@ -2,6 +2,7 @@ import cron from 'node-cron';
 import { sql, isNotNull } from 'drizzle-orm';
 import { db, schema } from '../db/index.js';
 import { sendPush } from '../push.js';
+import { localNow, nextDay, hasPickupOn, SCHEDULE_TZ } from './schedule-dates.js';
 
 const WASTE_EMOJI: Record<string, string> = {
   menajer: '🗑️',
@@ -23,25 +24,16 @@ const WASTE_LABEL: Record<string, string> = {
   sticla: 'sticlă',
 };
 
-/** RRULE BYDAY → ISO day 0..6 (Sun..Sat) */
-const DAY_MAP: Record<string, number> = { SU: 0, MO: 1, TU: 2, WE: 3, TH: 4, FR: 5, SA: 6 };
-
-function hasPickupOn(rrule: string, date: Date): boolean {
-  const m = /BYDAY=([A-Z,]+)/.exec(rrule);
-  if (!m) return false;
-  const days = m[1]!.split(',').map((d) => DAY_MAP[d]);
-  return days.includes(date.getDay());
-}
-
 /**
  * Check each subscribed user. If their notify_hour matches current hour and
  * there's a pickup tomorrow for their address, send a push.
  */
 export async function runSchedulerTick(log: { info: (m: string) => void; error: (e: unknown) => void }) {
-  const now = new Date();
-  const currentHour = now.getHours();
-  const tomorrow = new Date(now);
-  tomorrow.setDate(tomorrow.getDate() + 1);
+  // Hour and "tomorrow" in Europe/Bucharest: users choose notify_hour as a local
+  // hour and the schedules describe local days; the process clock is UTC.
+  const local = localNow(new Date());
+  const currentHour = local.hour;
+  const tomorrow = nextDay(local.dateKey);
 
   const users = await db
     .select()
@@ -65,8 +57,9 @@ export async function runSchedulerTick(log: { info: (m: string) => void; error: 
     const schedules = await db.execute<{
       waste_type: string;
       rrule: string;
+      override_dates: string[] | null;
     }>(sql`
-      SELECT sch.waste_type, sch.rrule
+      SELECT sch.waste_type, sch.rrule, sch.override_dates
       FROM street_segments seg
       JOIN zones z ON z.id = seg.zone_id
       JOIN schedules sch ON sch.zone_id = z.id
@@ -77,7 +70,8 @@ export async function runSchedulerTick(log: { info: (m: string) => void; error: 
           OR (${u.streetNumber % 2} = 0 AND seg.parity = 'even'))
     `);
 
-    const tomorrowPickups = schedules.filter((s) => hasPickupOn(s.rrule, tomorrow));
+    // override_dates (the dates the app's calendar shows) win over the rrule.
+    const tomorrowPickups = schedules.filter((s) => hasPickupOn(s, tomorrow));
     if (tomorrowPickups.length === 0) {
       skipped++;
       continue;
@@ -109,7 +103,7 @@ export async function runSchedulerTick(log: { info: (m: string) => void; error: 
         .where(sql`id = ${u.id}`);
     }
   }
-  log.info(`[scheduler] hour=${currentHour} sent=${sent} skipped=${skipped} gone=${gone} users=${users.length}`);
+  log.info(`[scheduler] tz=${SCHEDULE_TZ} hour=${currentHour} tomorrow=${tomorrow.dateKey} sent=${sent} skipped=${skipped} gone=${gone} users=${users.length}`);
 }
 
 export function startScheduler(log: { info: (m: string) => void; error: (e: unknown) => void }) {

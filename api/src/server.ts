@@ -102,6 +102,30 @@ app.get('/api/health', async () => {
 // RFC 9727 api-catalog: linkset of this origin's machine-readable APIs.
 // Explicit route (not a static file): the path has no extension, so the
 // linkset+json content type must be set by hand.
+// MCP Server Card la adresa .well-known (interoperabilitate cu clienții și
+// scannerele care o caută acolo). O singură sursă: procesul MCP își generează
+// cardul din server.json (GET /mcp/server-card); aici doar îl retransmitem, în
+// varianta cu membrii de compatibilitate. /.well-known/mcp.json rămâne neschimbat.
+app.get('/.well-known/mcp/server-card.json', async (req, reply) => {
+  try {
+    const inm = req.headers['if-none-match'];
+    const upstream = await fetch(`http://127.0.0.1:${process.env.MCP_PORT ?? 3080}/mcp/server-card?format=compat`, {
+      headers: inm ? { 'if-none-match': String(inm) } : {},
+      signal: AbortSignal.timeout(3000),
+    });
+    for (const h of ['content-type', 'etag', 'cache-control', 'access-control-allow-origin', 'access-control-allow-methods', 'access-control-allow-headers', 'access-control-expose-headers']) {
+      const v = upstream.headers.get(h);
+      if (v) reply.header(h, v);
+    }
+    if (upstream.status === 304) return reply.code(304).send();
+    if (!upstream.ok) return reply.code(502).header('Cache-Control', 'no-store').send();
+    return reply.send(Buffer.from(await upstream.arrayBuffer()));
+  } catch {
+    // Procesul MCP nu răspunde: nu servim un card vechi ca fiind actual.
+    return reply.code(503).header('Cache-Control', 'no-store').send();
+  }
+});
+
 app.get('/.well-known/api-catalog', async (_req, reply) => {
   const base = 'https://cand-reciclam.madeinro.eu';
   return reply
@@ -158,7 +182,7 @@ app.get('/.well-known/ai-catalog.json', async (_req, reply) => {
           identifier: 'urn:air:cand-reciclam.madeinro.eu:mcp:cand-reciclam',
           displayName: 'cand-reciclam-mcp',
           type: 'application/mcp-server-card+json',
-          url: `${base}/.well-known/mcp.json`,
+          url: `${base}/mcp/server-card`,
           description:
             'Bucharest waste-collection MCP: real per-address collection schedules (Sector 1, partially Sector 2) with the official operator source linked per claim, per-sector transparency status, practical sorting guide.',
           tags: ['mcp', 'recycling', 'bucharest', 'public-good'],

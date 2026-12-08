@@ -11,6 +11,7 @@ import staticPlugin from '@fastify/static';
 import { sql } from 'drizzle-orm';
 import { db } from './db/index.js';
 import { streetsRoutes } from './routes/streets.js';
+import { agentSearchRoutes, AGENT_FRONT_MATTER } from './routes/agentSearch.js';
 import { usersRoutes } from './routes/users.js';
 import { geocodeRoutes } from './routes/geocode.js';
 import { startScheduler } from './jobs/scheduler.js';
@@ -257,8 +258,12 @@ if (isProduction) {
     return reply
       .header('Content-Type', 'text/markdown; charset=utf-8')
       .header('Vary', 'Accept')
-      .send(md);
+      // Search for Agents: Markdown responses advertise the site search in an `agent:` block.
+      .send(AGENT_FRONT_MATTER + md);
   });
+
+  // Search for Agents: registered before the static plugin and the not-found handler.
+  await app.register(agentSearchRoutes, { pwaDist });
 
   await app.register(staticPlugin, {
     root: pwaDist,

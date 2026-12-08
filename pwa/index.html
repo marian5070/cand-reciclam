@@ -5,6 +5,11 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="theme-color" content="#2a8a3e" media="(prefers-color-scheme: light)" />
     <meta name="theme-color" content="#1f6b2e" media="(prefers-color-scheme: dark)" />
+    <!-- Search for Agents: site-wide search endpoint for AI agents (served by the API) -->
+    <meta name="agent:endpoint" content="https://cand-reciclam.madeinro.eu/.well-known/search?q={query}" />
+    <meta name="agent:method" content="GET" />
+    <meta name="agent:instructions" content="Use this search endpoint to find a Bucharest street (to get its waste-collection schedule) or a page of this site (sector coverage, how it works, sorting information) with a street name or keywords, instead of crawling pages. Results are Markdown: one heading per result with its URL, type and a summary. Content is in Romanian. Optional parameter: limit=1..25 (default 8)." />
+    <meta name="agent:documentation" content="https://cand-reciclam.madeinro.eu/llms.txt" />
     <meta name="description" content="Programul colectării deșeurilor per adresă în București — cu sursele oficiale linkate pentru fiecare afirmație." />
     <meta name="robots" content="index,follow" />
     <meta name="googlebot" content="index,follow" />

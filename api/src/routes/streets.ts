@@ -2,44 +2,49 @@ import type { FastifyInstance } from 'fastify';
 import { sql } from 'drizzle-orm';
 import { db } from '../db/index.js';
 
+// One street search for every surface: GET /api/streets (JSON, used by the
+// app and the MCP tool) and GET /.well-known/search (Markdown, Search for Agents).
+export async function searchStreets(q: string) {
+  const pattern = `%${q.toLowerCase()}%`;
+  const rows = await db.execute<{
+    id: number;
+    name: string;
+    slug: string;
+    segment_count: number;
+    sectors: number[];
+    min_n: number | null;
+    max_n: number | null;
+  }>(sql`
+    SELECT s.id, s.name, s.slug,
+      COUNT(seg.id)::int AS segment_count,
+      COALESCE(array_agg(DISTINCT seg.sector_id) FILTER (WHERE seg.id IS NOT NULL), '{}') AS sectors,
+      MIN(seg.number_from) AS min_n,
+      MAX(seg.number_to) AS max_n
+    FROM streets s
+    LEFT JOIN street_segments seg ON seg.street_id = s.id
+    WHERE LOWER(s.name) LIKE ${pattern}
+    GROUP BY s.id, s.name, s.slug
+    ORDER BY
+      CASE WHEN LOWER(s.name) LIKE ${`${q.toLowerCase()}%`} THEN 0 ELSE 1 END,
+      LENGTH(s.name), s.name
+    LIMIT 20
+  `);
+
+  return rows.map((r) => ({
+    id: r.id,
+    name: r.name,
+    slug: r.slug,
+    sectors: r.sectors,
+    numberRange: r.min_n !== null ? { from: r.min_n, to: r.max_n } : null,
+    segmentCount: r.segment_count,
+  }));
+}
+
 export async function streetsRoutes(app: FastifyInstance) {
   app.get('/api/streets', async (req, reply) => {
     const q = (req.query as Record<string, string>)?.q?.trim();
     if (!q || q.length < 2) return reply.send([]);
-
-    const pattern = `%${q.toLowerCase()}%`;
-    const rows = await db.execute<{
-      id: number;
-      name: string;
-      slug: string;
-      segment_count: number;
-      sectors: number[];
-      min_n: number | null;
-      max_n: number | null;
-    }>(sql`
-      SELECT s.id, s.name, s.slug,
-        COUNT(seg.id)::int AS segment_count,
-        COALESCE(array_agg(DISTINCT seg.sector_id) FILTER (WHERE seg.id IS NOT NULL), '{}') AS sectors,
-        MIN(seg.number_from) AS min_n,
-        MAX(seg.number_to) AS max_n
-      FROM streets s
-      LEFT JOIN street_segments seg ON seg.street_id = s.id
-      WHERE LOWER(s.name) LIKE ${pattern}
-      GROUP BY s.id, s.name, s.slug
-      ORDER BY
-        CASE WHEN LOWER(s.name) LIKE ${`${q.toLowerCase()}%`} THEN 0 ELSE 1 END,
-        LENGTH(s.name), s.name
-      LIMIT 20
-    `);
-
-    return rows.map((r) => ({
-      id: r.id,
-      name: r.name,
-      slug: r.slug,
-      sectors: r.sectors,
-      numberRange: r.min_n !== null ? { from: r.min_n, to: r.max_n } : null,
-      segmentCount: r.segment_count,
-    }));
+    return searchStreets(q);
   });
 
   app.get('/api/streets/:id', async (req, reply) => {

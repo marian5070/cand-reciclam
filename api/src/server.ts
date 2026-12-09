@@ -34,13 +34,15 @@ await app.register(cors, {
 // OpenStreetMap (hărțile din pagini). SPA-ul Vite nu are scripturi inline,
 // deci script-src rămâne strict 'self'. Încălcările ajung la /csp-report.
 // Enforce din 19 iul 2026 — soak Report-Only 12–19 iul: zero rapoarte.
+// 9 dec 2026: permis Cloudflare Web Analytics (fără cookie-uri, fără banner):
+// scriptul de la static.cloudflareinsights.com și trimiterea către cloudflareinsights.com.
 const CSP_POLICY = [
   "default-src 'self'",
-  "script-src 'self'",
+  "script-src 'self' https://static.cloudflareinsights.com",
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: https://tile.openstreetmap.org https://*.tile.openstreetmap.org",
   "font-src 'self'",
-  "connect-src 'self'",
+  "connect-src 'self' https://cloudflareinsights.com",
   "object-src 'none'",
   "base-uri 'self'",
   "form-action 'self'",

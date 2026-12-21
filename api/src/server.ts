@@ -7,7 +7,6 @@ import { load as cheerioLoad } from 'cheerio';
 import TurndownService from 'turndown';
 import Fastify from 'fastify';
 import cors from '@fastify/cors';
-import staticPlugin from '@fastify/static';
 import { sql } from 'drizzle-orm';
 import { db } from './db/index.js';
 import { streetsRoutes } from './routes/streets.js';
@@ -15,6 +14,7 @@ import { agentSearchRoutes, AGENT_FRONT_MATTER } from './routes/agentSearch.js';
 import { usersRoutes } from './routes/users.js';
 import { geocodeRoutes } from './routes/geocode.js';
 import { startScheduler } from './jobs/scheduler.js';
+import { registerPwaStatic } from './static.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const isProduction = process.env.NODE_ENV === 'production';
@@ -291,44 +291,8 @@ if (isProduction) {
   // Search for Agents: registered before the static plugin and the not-found handler.
   await app.register(agentSearchRoutes, { pwaDist });
 
-  await app.register(staticPlugin, {
-    root: pwaDist,
-    prefix: '/',
-    wildcard: false,
-    // Without this, the boot-time glob skips every dotted path and nothing
-    // under dist/.well-known/ ever gets a route (agent-skills index etc.).
-    serveDotFiles: true,
-  });
-  app.setNotFoundHandler((req, reply) => {
-    if (req.url.startsWith('/api/')) {
-      return reply.code(404).send({ error: 'not found' });
-    }
-    // A hashed asset that misses on disk (e.g. mid-deploy, between the old
-    // process and a fresh Vite build) must NEVER be cached at the CDN edge:
-    // the HTML fallback under an /assets/ URL poisons that URL until TTL.
-    if (req.url.startsWith('/assets/')) {
-      reply.header('Cache-Control', 'no-store');
-      return reply.code(404).send({ error: 'asset not found' });
-    }
-    // Discovery paths must never 200 with the SPA shell: agents probing
-    // /.well-known/* would get text/html where they expect JSON — worse
-    // than an honest 404.
-    if (req.url.startsWith('/.well-known/')) {
-      reply.header('Cache-Control', 'no-store');
-      return reply.code(404).send({ error: 'not found' });
-    }
-    // Serve the prerendered page when one exists for this route (e.g.
-    // /despre → dist/despre/index.html) so crawlers get real HTML; anything
-    // else falls back to the SPA shell exactly as before.
-    const route = (req.url.split('?')[0] ?? '').replace(/\/+$/, '');
-    if (/^\/[a-z0-9/-]+$/.test(route)) {
-      const candidate = path.join(pwaDist, route.slice(1), 'index.html');
-      if (candidate.startsWith(pwaDist) && existsSync(candidate)) {
-        return reply.sendFile(`${route.slice(1)}/index.html`);
-      }
-    }
-    return reply.sendFile('index.html');
-  });
+  // Static files, the Agent Skills folder and the not-found policy live in ./static.ts (with tests).
+  await registerPwaStatic(app, pwaDist);
 }
 
 const port = Number(process.env.PORT ?? 3030);

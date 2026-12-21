@@ -3,6 +3,7 @@ import path from 'path';
 import { existsSync } from 'fs';
 import { readFile } from 'fs/promises';
 import { fileURLToPath } from 'url';
+import { registerErrorHandler } from './errors.js';
 import { load as cheerioLoad } from 'cheerio';
 import TurndownService from 'turndown';
 import Fastify from 'fastify';
@@ -22,6 +23,9 @@ const isProduction = process.env.NODE_ENV === 'production';
 const app = Fastify({
   logger: { level: 'info' },
 });
+
+// Before any route: a 5xx never carries the error's own text (see ./errors.ts).
+registerErrorHandler(app);
 
 await app.register(cors, {
   origin: isProduction

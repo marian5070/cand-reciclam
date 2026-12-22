@@ -167,6 +167,39 @@ app.get('/.well-known/oauth-protected-resource', async (_req, reply) => {
     });
 });
 
+// Personal Agent Protocol (Poppy) 1.0 discovery (https://personalagentprotocol.org/docs/1.0/spec).
+// Lists only what this origin serves: the MCP endpoint (Streamable HTTP, revision 2025-06-18 and
+// later) and the OpenAPI description of the read-only API. Both answer requests that carry the
+// Poppy-Session header and use no Session claims, which is what the spec asks of a signed-out
+// API. No `auth`: there is no sign-in and no issuer (see oauth-protected-resource above).
+// The user endpoints under /api/users are not in the OpenAPI document and are not declared here.
+app.get('/.well-known/poppy.json', async (_req, reply) => {
+  const base = 'https://cand-reciclam.madeinro.eu';
+  return reply
+    .header('Content-Type', 'application/json')
+    .header('Access-Control-Allow-Origin', '*')
+    .header('Cache-Control', 'public, max-age=3600')
+    .send({
+      protocol_version: '1.0',
+      organization: { name: 'Când Reciclăm', domain: 'cand-reciclam.madeinro.eu' },
+      apis: [
+        {
+          type: 'mcp',
+          url: `${base}/mcp`,
+          description:
+            'Read-only MCP server (Streamable HTTP) for Bucharest waste collection: street search, collection schedule per address from official operator sources, per-sector transparency status and a waste-sorting guide. Public, no sign-in.',
+        },
+        {
+          type: 'openapi',
+          url: `${base}/openapi.json`,
+          description:
+            'OpenAPI 3.1 description of the public read-only REST API: streets, collection schedule and health. No sign-in.',
+        },
+      ],
+      web: {},
+    });
+});
+
 // ARD (Agentic Resource Discovery) manifest, ai-catalog 1.0 data model.
 // Explicit route for the same reason as api-catalog above, plus the CORS *
 // header the ARD spec requires. Only artifacts this origin actually serves.

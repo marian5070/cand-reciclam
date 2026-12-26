@@ -19,6 +19,8 @@ export type S1Row = {
   rawNumbers: string;
 };
 
+const HAS_DATE_LIST = /(ianuarie|februarie|martie|aprilie|mai|iunie|iulie|august|septembrie|octombrie|noiembrie|decembrie)\s*:\s*\d/i;
+
 const MONTHS_RO: Record<string, number> = {
   ianuarie: 1, februarie: 2, martie: 3, aprilie: 4, mai: 5, iunie: 6,
   iulie: 7, august: 8, septembrie: 9, octombrie: 10, noiembrie: 11, decembrie: 12,
@@ -28,8 +30,12 @@ const MONTHS_RO: Record<string, number> = {
  * Extract explicit date list from Romprest schedule cells.
  * Example input: "miercuri din saptamana para ;Ianuarie: 14, 28 | Februarie: 11, 25 | ..."
  * Output: ['2026-01-14', '2026-01-28', '2026-02-11', '2026-02-25', ...]
+ *
+ * The lists carry day and month only. The year is the one the operator names on the page
+ * (see calendarYearOf), never the clock's: a page still showing last year's calendar, scraped
+ * in January, must not have its dates stamped with the new year.
  */
-function parseExplicitDates(raw: string, year: number = new Date().getFullYear()): string[] {
+export function parseExplicitDates(raw: string, year: number): string[] {
   const out: string[] = [];
   const re = /(ianuarie|februarie|martie|aprilie|mai|iunie|iulie|august|septembrie|octombrie|noiembrie|decembrie)\s*:\s*([\d,\s]+)/gi;
   let m: RegExpExecArray | null;
@@ -46,6 +52,15 @@ function parseExplicitDates(raw: string, year: number = new Date().getFullYear()
     }
   }
   return out;
+}
+
+/**
+ * The year of the calendar the page publishes, from its own heading:
+ * "Calendarul programului de colectare - 2026". Null when the page does not say.
+ */
+export function calendarYearOf(pageText: string): number | null {
+  const m = /calendarul\s+programului\s+de\s+colectare\s*[-–—:]?\s*(20\d{2})(?!\d)/i.exec(pageText.replace(/\s+/g, ' '));
+  return m ? Number(m[1]) : null;
 }
 
 const DAY_RO: Record<string, number> = {
@@ -142,6 +157,7 @@ async function fetchCaseTable(url: string): Promise<S1Row[]> {
   const res = await client.get(url);
   const $ = cheerio.load(res.body);
   const rows: S1Row[] = [];
+  const calendarYear = calendarYearOf($('body').text());
 
   $('table tr').each((i, tr) => {
     const tds = $(tr).find('td');
@@ -157,8 +173,16 @@ async function fetchCaseTable(url: string): Promise<S1Row[]> {
 
     const wetDays = parseDays(wetRaw);
     const dryDays = parseDays(dryRaw);
-    const wetExplicit = parseExplicitDates(wetRaw);
-    const dryExplicit = parseExplicitDates(dryRaw);
+    const hasLists = HAS_DATE_LIST.test(wetRaw) || HAS_DATE_LIST.test(dryRaw);
+    if (hasLists && calendarYear === null) {
+      // Refuse rather than guess: dates without a year are not data.
+      throw new Error(
+        'Romprest S1: the page lists dates but its heading no longer names the calendar year ' +
+          '("Calendarul programului de colectare - YYYY"). Nothing was parsed; check the page by hand.',
+      );
+    }
+    const wetExplicit = calendarYear === null ? [] : parseExplicitDates(wetRaw, calendarYear);
+    const dryExplicit = calendarYear === null ? [] : parseExplicitDates(dryRaw, calendarYear);
     const segments = parseNumberRange(numbersRaw);
 
     for (const seg of segments) {
@@ -264,6 +288,13 @@ function parseAsocAddress(raw: string): { street: string; from: number; to: numb
 
 export async function scrapeS1Case(): Promise<S1Row[]> {
   return fetchCaseTable(SOURCES.case);
+}
+
+/** The calendar year the operator's page names right now (null = not stated). */
+export async function fetchS1CalendarYear(): Promise<number | null> {
+  const { client } = makeClient();
+  const res = await client.get(SOURCES.case);
+  return calendarYearOf(cheerio.load(res.body)('body').text());
 }
 
 export async function scrapeS1Asociatii(): Promise<S1Row[]> {

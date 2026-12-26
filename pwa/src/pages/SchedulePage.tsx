@@ -3,6 +3,8 @@ import { Hero } from '../components/Hero.js';
 import { Timeline } from '../components/Timeline.js';
 import { MiniMap } from '../components/MiniMap.js';
 import { CoverageNote } from '../components/CoverageNote.js';
+import { CalendarEndedNote } from '../components/CalendarEndedNote.js';
+import { endedCalendars } from '../lib/calendar.js';
 import { AddressSwitcher, PeekBar } from '../components/AddressSwitcher.js';
 import { NotifyDialog } from '../components/NotifyDialog.js';
 import { GuideSheet } from '../components/GuideSheet.js';
@@ -135,6 +137,15 @@ export function SchedulePage({
   const next = load.status === 'ok' ? load.pickups[0] ?? null : null;
   const availableBuildingTypes = load.status === 'ok' ? detectBuildingTypes(load.rawSchedules) : new Set<'case' | 'blocuri'>();
   const showBuildingToggle = availableBuildingTypes.size === 2;
+  // Calendare publicate de operator ca listă de date și terminate: se spune, nu se estimează.
+  const ended =
+    load.status === 'ok'
+      ? endedCalendars(
+          activeAddress.buildingType
+            ? load.rawSchedules.filter((x) => x.buildingType === activeAddress.buildingType || x.buildingType == null)
+            : load.rawSchedules,
+        )
+      : [];
   const loading = load.status === 'loading' || load.status === 'idle';
   const noData = load.status === 'empty' || load.status === 'error';
 
@@ -181,6 +192,7 @@ export function SchedulePage({
         }
       />
       <MiniMap address={activeAddress} />
+      <CalendarEndedNote ended={ended} />
       <CoverageNote sector={activeAddress.sector} />
       <Timeline pickups={pickups} loading={loading} />
 

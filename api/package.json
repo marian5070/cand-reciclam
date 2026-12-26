@@ -13,6 +13,8 @@
     "db:migrate": "tsx src/db/migrate.ts",
     "db:seed": "tsx src/db/seed.ts",
     "db:studio": "drizzle-kit studio",
+    "scrape:s1": "tsx src/scripts/scrape-s1.ts",
+    "check:s1-calendar": "node dist/scripts/check-s1-calendar.js",
     "test": "node --test tests/*.test.mjs"
   },
   "dependencies": {

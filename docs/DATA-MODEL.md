@@ -160,6 +160,25 @@ Scop: respectăm politica Nominatim de 1 req/s. Fiecare căutare unică se face 
 
 ## Decizii de modelare
 
+### Când lista de date se termină
+
+O listă nevidă înlocuiește complet RRULE-ul, deci după ultima ei dată nu există program: nu se revine la
+regula săptămânală și nu se estimează nimic. Aplicația spune asta pe față:
+
+- PWA: nota „programul următor nu e publicat încă”, cu ultima dată publicată și legătura la sursa oficială
+  (`pwa/src/lib/calendar.ts`, `CalendarEndedNote`).
+- MCP `recycling_collection_schedule`: `calendarStatus: "published_calendar_ended"`, `publishedThrough`,
+  `calendarNote`; `nextDates` rămâne gol.
+- Notificările push nu se trimit pentru acel tip de deșeu până la încărcarea calendarului nou.
+
+Anul datelor vine din titlul paginii operatorului („Calendarul programului de colectare - 2026”), niciodată
+din ceas: scraperul refuză să parseze liste de date dacă pagina nu mai numește anul.
+
+Verificarea zilnică `api/src/scripts/check-s1-calendar.ts` (cron 06:30 UTC, `HC_PING_S1_CALENDAR` în
+`api/.env`) citește pagina Romprest și ultima dată din bază; trimite `/fail` în Healthchecks când operatorul
+publică un an mai nou decât cel încărcat sau când pagina nu se mai citește ca de obicei. Nu scrie nimic.
+După alertă: `npm run scrape:s1`, verificare de mână, apoi încărcare.
+
 ### De ce `override_dates` ca `text[]`, nu tabel separat
 
 Fiecare schedule are maxim ~60 de date explicite (un an). Array-ul Postgres e citit întreg oricum la render. Un tabel separat ar fi necesitat JOIN pentru fiecare schedule afișat.

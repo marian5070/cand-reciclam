@@ -7,7 +7,7 @@
   "license": "MIT",
   "scripts": {
     "dev": "vite",
-    "build": "node scripts/agent-data.mjs && tsc -b && vite build && node scripts/prerender.mjs",
+    "build": "node scripts/agent-skills-index.mjs && node scripts/agent-data.mjs && tsc -b && vite build && node scripts/prerender.mjs",
     "build:nohydrate": "node scripts/agent-data.mjs && tsc -b && vite build",
     "prerender": "node scripts/prerender.mjs",
     "preview": "vite preview"

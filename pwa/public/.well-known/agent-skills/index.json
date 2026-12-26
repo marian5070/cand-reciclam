@@ -4,7 +4,7 @@
     {
       "name": "query-cand-reciclam",
       "type": "skill-md",
-      "description": "Query Când Reciclăm (cand-reciclam.madeinro.eu) — Bucharest waste-collection schedules from official operator sources — via the public MCP server, the read-only JSON API or in-browser WebMCP tools.",
+      "description": "Query Când Reciclăm (cand-reciclam.madeinro.eu) — Bucharest waste-collection schedules built exclusively from official operator sources — via the public MCP server (also in the ChatGPT apps catalog), the read-only JSON API or in-browser WebMCP tools. Use for \"when is recycling collected at address X\" and waste-sorting questions.",
       "url": "/.well-known/agent-skills/query-cand-reciclam/SKILL.md",
       "digest": "sha256:1e1c6c830f14cea7e1d832adc8406b3de7631cb1532153f462db5c077d0daf04"
     }

@@ -70,7 +70,8 @@ app.addHook('onSend', async (_req, reply, payload) => {
     'Link',
     '</sitemap.xml>; rel="sitemap", ' +
       '</.well-known/api-catalog>; rel="api-catalog"; type="application/linkset+json", ' +
-      '</openapi.json>; rel="service-desc"; type="application/json"',
+      '</openapi.json>; rel="service-desc"; type="application/json", ' +
+      '</.well-known/ai-catalog.json>; rel="ai-catalog"; type="application/ai-catalog+json"',
   );
   return payload;
 });
@@ -206,14 +207,15 @@ app.get('/.well-known/poppy.json', async (_req, reply) => {
 app.get('/.well-known/ai-catalog.json', async (_req, reply) => {
   const base = 'https://cand-reciclam.madeinro.eu';
   return reply
-    .header('Content-Type', 'application/json')
+    // ARD §5.1: the well-known catalogue SHOULD be served as application/ai-catalog+json.
+    .header('Content-Type', 'application/ai-catalog+json')
     .header('Access-Control-Allow-Origin', '*')
     .header('Cache-Control', 'public, max-age=3600')
     .send({
       specVersion: '1.0',
       host: {
         displayName: 'Când Reciclăm',
-        identifier: 'did:web:cand-reciclam.madeinro.eu',
+        identifier: base,
         documentationUrl: `${base}/despre`,
       },
       entries: [

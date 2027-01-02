@@ -63,8 +63,10 @@ Pentru setup persistent via `systemd --user`, vezi [docs/DEVELOPMENT.md](./docs/
 
 | Document | Conținut |
 |---|---|
+| [CHANGELOG.md](./CHANGELOG.md) | Ce s-a schimbat, pe versiuni |
 | [docs/ARCHITECTURE.md](./docs/ARCHITECTURE.md) | Decizii tehnice, flow date, stack |
 | [docs/DATA-MODEL.md](./docs/DATA-MODEL.md) | Schema Postgres, modelul `street_segments` pentru străzi cross-sector |
+| [docs/CALENDAR.md](./docs/CALENDAR.md) | Actualizarea anuală a calendarului de colectare: ce se întâmplă singur, pașii de încărcare, istoricul 2027 |
 | [docs/API.md](./docs/API.md) | Endpoint-uri API cu exemple request/response |
 | [docs/METHODOLOGY.md](./docs/METHODOLOGY.md) | Politică de scraping, verificare surse, niveluri de calitate |
 | [docs/EDITORIAL.md](./docs/EDITORIAL.md) | Reguli editoriale, licențe surse, strategie linkuri |

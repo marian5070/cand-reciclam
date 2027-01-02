@@ -19,7 +19,8 @@ export type S1Row = {
   rawNumbers: string;
 };
 
-const HAS_DATE_LIST = /(ianuarie|februarie|martie|aprilie|mai|iunie|iulie|august|septembrie|octombrie|noiembrie|decembrie)\s*:\s*\d/i;
+/** A cell that carries a list of dates ("Ianuarie: 14, 28" or "Ianuarie 13, 27"). Shared with the daily check. */
+export const HAS_DATE_LIST = /(?<![a-zăâîșț])(ianuarie|februarie|martie|aprilie|mai|iunie|iulie|august|septembrie|octombrie|noiembrie|decembrie)\s*:?\s*\d/i;
 
 const MONTHS_RO: Record<string, number> = {
   ianuarie: 1, februarie: 2, martie: 3, aprilie: 4, mai: 5, iunie: 6,
@@ -29,6 +30,7 @@ const MONTHS_RO: Record<string, number> = {
 /**
  * Extract explicit date list from Romprest schedule cells.
  * Example input: "miercuri din saptamana para ;Ianuarie: 14, 28 | Februarie: 11, 25 | ..."
+ *            or: "miercuri din saptamana para Ianuarie 13, 27 | Februarie 10, 24 | ..."
  * Output: ['2026-01-14', '2026-01-28', '2026-02-11', '2026-02-25', ...]
  *
  * The lists carry day and month only. The year is the one the operator names on the page
@@ -37,7 +39,9 @@ const MONTHS_RO: Record<string, number> = {
  */
 export function parseExplicitDates(raw: string, year: number): string[] {
   const out: string[] = [];
-  const re = /(ianuarie|februarie|martie|aprilie|mai|iunie|iulie|august|septembrie|octombrie|noiembrie|decembrie)\s*:\s*([\d,\s]+)/gi;
+  // The colon after the month is optional: the 2026 calendar wrote "Ianuarie: 14, 28", the 2027 one
+  // writes "Ianuarie 13, 27". The month must stand as a word of its own and be followed by a day.
+  const re = /(?<![a-zăâîșț])(ianuarie|februarie|martie|aprilie|mai|iunie|iulie|august|septembrie|octombrie|noiembrie|decembrie)\s*:?\s*(\d[\d,\s]*)/gi;
   let m: RegExpExecArray | null;
   while ((m = re.exec(raw)) !== null) {
     const monthName = m[1]!.toLowerCase();
@@ -159,6 +163,10 @@ async function fetchCaseTable(url: string): Promise<S1Row[]> {
   const rows: S1Row[] = [];
   const calendarYear = calendarYearOf($('body').text());
 
+  // A line break inside a cell separates words ("para<br>Ianuarie"); as text it must stay a space,
+  // otherwise the month glues to the word before it and its dates are lost.
+  $('table br').replaceWith(' ');
+
   $('table tr').each((i, tr) => {
     const tds = $(tr).find('td');
     if (tds.length < 5) return;
@@ -183,6 +191,16 @@ async function fetchCaseTable(url: string): Promise<S1Row[]> {
     }
     const wetExplicit = calendarYear === null ? [] : parseExplicitDates(wetRaw, calendarYear);
     const dryExplicit = calendarYear === null ? [] : parseExplicitDates(dryRaw, calendarYear);
+    // A published list covers the whole year. One that does not was misread: refuse, never load part of it.
+    for (const list of [wetExplicit, dryExplicit]) {
+      const months = new Set(list.map((d) => d.slice(5, 7)));
+      if (list.length > 0 && months.size !== 12) {
+        throw new Error(
+          `Romprest S1: the date list of "${street}" (${numbersRaw}) was read for ${months.size} of 12 months. ` +
+            'The page layout has probably changed; nothing was written.',
+        );
+      }
+    }
     const segments = parseNumberRange(numbersRaw);
 
     for (const seg of segments) {

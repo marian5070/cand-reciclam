@@ -11,11 +11,9 @@ import * as cheerio from 'cheerio';
 import { sql } from 'drizzle-orm';
 import { db } from '../db/index.js';
 import { makeClient } from '../scrapers/_client.js';
-import { calendarYearOf, S1_SOURCE_URL } from '../scrapers/sector1.js';
+import { calendarYearOf, HAS_DATE_LIST, S1_SOURCE_URL } from '../scrapers/sector1.js';
 import { judgeCalendar, type CalendarFacts } from '../jobs/calendar-watch.js';
 import { localNow } from '../jobs/schedule-dates.js';
-
-const DATE_LIST = /(ianuarie|februarie|martie|aprilie|mai|iunie|iulie|august|septembrie|octombrie|noiembrie|decembrie)\s*:\s*\d/i;
 
 async function ping(suffix: string, body: string): Promise<void> {
   const url = process.env.HC_PING_S1_CALENDAR;
@@ -35,7 +33,7 @@ try {
   const res = await client.get(S1_SOURCE_URL);
   const $ = cheerio.load(res.body);
   let rowsWithLists = 0;
-  $('table tr').each((_i, tr) => { if (DATE_LIST.test($(tr).text())) rowsWithLists++; });
+  $('table tr').each((_i, tr) => { if (HAS_DATE_LIST.test($(tr).find('td').slice(3).text())) rowsWithLists++; });
 
   const rows = await db.execute<{ through: string | null }>(
     sql`SELECT max(d) AS through FROM schedules, unnest(override_dates) AS d`,

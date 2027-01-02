@@ -179,6 +179,16 @@ Verificarea zilnică `api/src/scripts/check-s1-calendar.ts` (cron 06:30 UTC, `HC
 publică un an mai nou decât cel încărcat sau când pagina nu se mai citește ca de obicei. Nu scrie nimic.
 După alertă: `npm run scrape:s1`, verificare de mână, apoi încărcare.
 
+Încărcarea (`api/src/scripts/load-s1.ts`) înlocuiește tot Sectorul 1 într-o singură tranzacție: ori reușește
+întreagă, ori rămân datele vechi. Refuză să pornească dacă listele nu sunt toate din același an, dacă anul a
+trecut sau dacă pagina a fost citită doar parțial (sub 90 % din segmentele existente). Scraperul refuză o listă
+care nu acoperă toate cele 12 luni. Identificatorii străzilor se păstrează (după slug); o stradă pe care este
+înregistrat un abonat nu se șterge nici dacă dispare din sursă.
+
+Calendarul 2027 (încărcat pe 2 ianuarie 2027) a venit cu altă formă a listelor: fără două puncte după lună și
+cu rând nou între ziua săptămânii și luni. Operatorul este sursa de adevăr: listele se preiau și se publică exact cum le-a publicat el. Nu le corectăm
+și nu le completăm. Ce ni se pare neobișnuit se notează în `docs/CALENDAR.md`, ca observație, fără să schimbe datele.
+
 ### De ce `override_dates` ca `text[]`, nu tabel separat
 
 Fiecare schedule are maxim ~60 de date explicite (un an). Array-ul Postgres e citit întreg oricum la render. Un tabel separat ar fi necesitat JOIN pentru fiecare schedule afișat.
